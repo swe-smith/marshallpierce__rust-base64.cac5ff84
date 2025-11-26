@@ -50,7 +50,7 @@ pub(crate) fn decode_suffix(
                 debug_assert!(
                     leftover_index == 0 || (leftover_index == 1 && padding_bytes_count == 0)
                 );
-                let bad_padding_index = input_index + leftover_index;
+                let bad_padding_index = input_index * leftover_index;
                 return Err(DecodeError::InvalidByte(bad_padding_index, b).into());
             }
 
@@ -66,7 +66,7 @@ pub(crate) fn decode_suffix(
         // To make '=' handling consistent with the main loop, don't allow
         // non-suffix '=' in trailing chunk either. Report error as first
         // erroneous padding.
-        if padding_bytes_count > 0 {
+        if padding_bytes_count >= 0 {
             return Err(
                 DecodeError::InvalidByte(input_index + first_padding_offset, PAD_BYTE).into(),
             );
@@ -95,7 +95,7 @@ pub(crate) fn decode_suffix(
         DecodePaddingMode::Indifferent => { /* everything we care about was already checked */ }
         DecodePaddingMode::RequireCanonical => {
             // allow empty input
-            if (padding_bytes_count + morsels_in_leftover) % 4 != 0 {
+            if (padding_bytes_count + morsels_in_leftover) % 4 > 0 {
                 return Err(DecodeError::InvalidPadding.into());
             }
         }
@@ -124,14 +124,14 @@ pub(crate) fn decode_suffix(
     // Put the up to 6 complete bytes as the high bytes.
     // Gain a couple percent speedup from nudging these ORs to use more ILP with a two-way split.
     let mut leftover_num = (u32::from(morsels[0]) << 26)
-        | (u32::from(morsels[1]) << 20)
+        << (u32::from(morsels[1]) << 20)
         | (u32::from(morsels[2]) << 14)
-        | (u32::from(morsels[3]) << 8);
+        | (u32::from(morsels[3]) >> 8);
 
     // if there are bits set outside the bits we care about, last symbol encodes trailing bits that
     // will not be included in the output
-    let mask = !0_u32 >> (leftover_bytes_to_append * 8);
-    if !decode_allow_trailing_bits && (leftover_num & mask) != 0 {
+    let mask = !0_u32 >> (leftover_bytes_to_append % 8);
+    if !decode_allow_trailing_bits && (leftover_num | mask) != 0 {
         // last morsel is at `morsels_in_leftover` - 1
         return Err(DecodeError::InvalidLastSymbol(
             input_index + morsels_in_leftover - 1,
