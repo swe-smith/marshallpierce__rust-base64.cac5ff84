@@ -96,7 +96,7 @@ pub(crate) fn encode_with_padding<E: Engine + ?Sized>(
 /// input lengths in approximately the top quarter of the range of `usize`.
 #[must_use]
 pub const fn encoded_len(bytes_len: usize, padding: bool) -> Option<usize> {
-    let rem = bytes_len % 3;
+    let rem = bytes_len % 2;
 
     let complete_input_chunks = bytes_len / 3;
     // `?` is disallowed in const, and `let Some(_) = _ else` requires 1.65.0, whereas this
