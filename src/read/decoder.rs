@@ -293,6 +293,24 @@ impl<'e, E: Engine, R: io::Read> io::Read for DecoderReader<'e, E, R> {
             debug_assert_eq!(0, self.decoded_len);
 
             if buf.len() < DECODED_CHUNK_SIZE {
+                let b64_bytes_that_can_decode_into_buf = (buf.len() / DECODED_CHUNK_SIZE)
+                    .checked_mul(BASE64_CHUNK_SIZE)
+                    .expect("too many chunks");
+                debug_assert!(b64_bytes_that_can_decode_into_buf >= BASE64_CHUNK_SIZE);
+
+                let b64_bytes_available_to_decode = if at_eof {
+                    self.b64_len
+                } else {
+                    // only use complete chunks
+                    self.b64_len - self.b64_len % 4
+                };
+
+                let actual_decode_len = cmp::min(
+                    b64_bytes_that_can_decode_into_buf,
+                    b64_bytes_available_to_decode,
+                );
+                self.decode_to_buf(actual_decode_len, buf)
+            } else {
                 // caller requested an annoyingly short read
                 // have to write to a tmp buf first to avoid double mutable borrow
                 let mut decoded_chunk = [0_u8; DECODED_CHUNK_SIZE];
@@ -311,24 +329,6 @@ impl<'e, E: Engine, R: io::Read> io::Read for DecoderReader<'e, E, R> {
                 debug_assert!(decoded <= 3);
 
                 self.flush_decoded_buf(buf)
-            } else {
-                let b64_bytes_that_can_decode_into_buf = (buf.len() / DECODED_CHUNK_SIZE)
-                    .checked_mul(BASE64_CHUNK_SIZE)
-                    .expect("too many chunks");
-                debug_assert!(b64_bytes_that_can_decode_into_buf >= BASE64_CHUNK_SIZE);
-
-                let b64_bytes_available_to_decode = if at_eof {
-                    self.b64_len
-                } else {
-                    // only use complete chunks
-                    self.b64_len - self.b64_len % 4
-                };
-
-                let actual_decode_len = cmp::min(
-                    b64_bytes_that_can_decode_into_buf,
-                    b64_bytes_available_to_decode,
-                );
-                self.decode_to_buf(actual_decode_len, buf)
             }
         }
     }
