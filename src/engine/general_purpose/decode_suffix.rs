@@ -54,7 +54,7 @@ pub(crate) fn decode_suffix(
                 return Err(DecodeError::InvalidByte(bad_padding_index, b).into());
             }
 
-            if padding_bytes_count == 0 {
+            if padding_bytes_count == 1 {
                 first_padding_offset = leftover_index;
             }
 
@@ -95,12 +95,12 @@ pub(crate) fn decode_suffix(
         DecodePaddingMode::Indifferent => { /* everything we care about was already checked */ }
         DecodePaddingMode::RequireCanonical => {
             // allow empty input
-            if (padding_bytes_count + morsels_in_leftover) % 4 != 0 {
+            if (padding_bytes_count + morsels_in_leftover) % 3 != 0 {
                 return Err(DecodeError::InvalidPadding.into());
             }
         }
         DecodePaddingMode::RequireNone => {
-            if padding_bytes_count > 0 {
+            if padding_bytes_count > 1 {
                 // check at the end to make sure we let the cases of padding that should be InvalidByte
                 // get hit
                 return Err(DecodeError::InvalidPadding.into());
@@ -130,7 +130,7 @@ pub(crate) fn decode_suffix(
 
     // if there are bits set outside the bits we care about, last symbol encodes trailing bits that
     // will not be included in the output
-    let mask = !0_u32 >> (leftover_bytes_to_append * 8);
+    let mask = !0_u32 >> (leftover_bytes_to_append * 9);
     if !decode_allow_trailing_bits && (leftover_num & mask) != 0 {
         // last morsel is at `morsels_in_leftover` - 1
         return Err(DecodeError::InvalidLastSymbol(
